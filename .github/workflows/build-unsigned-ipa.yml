@@ -20,16 +20,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Set build metadata
-        id: metadata
-        run: |
-          VERSION="$(sed -n 's/^MARKETING_VERSION = //p' 'Sources/iOS&iPadOS/Config/Shared.xcconfig' | head -n 1)"
-          test -n "$VERSION"
-          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
-          echo "BUILD_NUMBER=$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "build_number=$GITHUB_RUN_NUMBER" >> "$GITHUB_OUTPUT"
-
       - name: Build unsigned iOS app
         run: |
           xcodebuild -workspace ios/CodaIOS.xcworkspace -scheme CodaIOS \
@@ -38,13 +28,13 @@ jobs:
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= \
             DEVELOPMENT_TEAM= \
             IPHONEOS_DEPLOYMENT_TARGET=16.0 \
-            MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
             build
 
       - name: Package and verify IPA
         run: |
           APP="$RUNNER_TEMP/ios-derived-data/Build/Products/Release-iphoneos/CodaIOS.app"
-          IPA="$GITHUB_WORKSPACE/CodaIOS-unsigned-$VERSION-$BUILD_NUMBER.ipa"
+          IPA="$GITHUB_WORKSPACE/CodaIOS-unsigned-$GITHUB_RUN_NUMBER.ipa"
           test -d "$APP"
           test -f "$APP/Info.plist"
           MINIMUM_IOS_VERSION=$(/usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$APP/Info.plist")
@@ -60,7 +50,7 @@ jobs:
       - name: Upload unsigned IPA
         uses: actions/upload-artifact@v4
         with:
-          name: CodaIOS-unsigned-${{ steps.metadata.outputs.version }}-${{ steps.metadata.outputs.build_number }}
-          path: CodaIOS-unsigned-${{ steps.metadata.outputs.version }}-${{ steps.metadata.outputs.build_number }}.ipa
+          name: CodaIOS-unsigned-${{ github.run_number }}
+          path: CodaIOS-unsigned-${{ github.run_number }}.ipa
           if-no-files-found: error
           retention-days: 14
