@@ -1,0 +1,41 @@
+name: Build Unsigned IPA for Coda
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15-intel
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.ref }}
+      cancel-in-progress: true
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Archive without code sign
+        run: |
+          xcodebuild archive \
+            -scheme Coda \
+            -configuration Release \
+            -archivePath ./build/Coda.xcarchive \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Find .app
+        run: |
+          APP_PATH=$(find ./build/Coda.xcarchive/Products/Applications -name "*.app" -type d | head -1)
+          echo "APP_PATH=$APP_PATH" >> $GITHUB_ENV
+
+      - name: Package unsigned IPA
+        run: |
+          mkdir -p Payload
+          cp -r ${{ env.APP_PATH }} ./Payload/
+          zip -q -r Coda-unsigned.ipa Payload
+          rm -rf Payload
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Coda-Unsigned-IPA
+          path: ./Coda-unsigned.ipa
